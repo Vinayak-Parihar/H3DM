@@ -2,13 +2,38 @@ import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { Link, useOutletContext, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { ArrowLeft, Box, ExternalLink, ImageOff, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, Box, ExternalLink, ImageOff, PackageCheck, PackageX, Pencil, Plus, Trash2 } from 'lucide-react';
 import { getErrorMessage } from '../../utils/api';
 
-const EMPTY_FORM = { name: '', category: '', description: '', price: '', type: '', isAvailable: true };
+const EMPTY_FORM = {
+  name: '',
+  category: '',
+  description: '',
+  price: '',
+  type: '',
+  tag: '',
+  isAvailable: true,
+  nameMr: '',
+  descriptionMr: '',
+  nameHi: '',
+  descriptionHi: '',
+};
+const TAG_LABELS = { bestseller: 'Bestseller', 'chefs-special': "Chef's special" };
+
+// API item -> form fields (translations are flat in the form)
+const toForm = (item) => ({
+  ...EMPTY_FORM,
+  ...item,
+  type: item.type || '',
+  tag: item.tag || '',
+  nameMr: item.translations?.mr?.name || '',
+  descriptionMr: item.translations?.mr?.description || '',
+  nameHi: item.translations?.hi?.name || '',
+  descriptionHi: item.translations?.hi?.description || '',
+});
 
 const MenuItemForm = ({ hotelSlug, categories, initial, onSaved, onCancel }) => {
-  const [formData, setFormData] = useState(initial ? { ...EMPTY_FORM, ...initial } : EMPTY_FORM);
+  const [formData, setFormData] = useState(initial ? toForm(initial) : EMPTY_FORM);
   const [files, setFiles] = useState({ image: null, modelFile: null });
   const [saving, setSaving] = useState(false);
 
@@ -70,6 +95,15 @@ const MenuItemForm = ({ hotelSlug, categories, initial, onSaved, onCancel }) => 
           <option value="non-edible">Non-edible</option>
         </select>
       </div>
+      <div>
+        <label htmlFor="tag" className="label">Tag</label>
+        <select id="tag" name="tag" value={formData.tag} onChange={handleChange} className="input">
+          <option value="">—</option>
+          {Object.entries(TAG_LABELS).map(([value, label]) => (
+            <option key={value} value={value}>{label}</option>
+          ))}
+        </select>
+      </div>
       <div className="sm:col-span-2">
         <label htmlFor="description" className="label">Description</label>
         <textarea id="description" name="description" rows={2} value={formData.description || ''} onChange={handleChange} className="input" />
@@ -82,9 +116,31 @@ const MenuItemForm = ({ hotelSlug, categories, initial, onSaved, onCancel }) => 
         <label htmlFor="modelFile" className="label">3D model .glb {initial?.modelFile && '(leave empty to keep)'}</label>
         <input id="modelFile" name="modelFile" type="file" accept=".glb" onChange={handleFile} className="input" />
       </div>
+      <details className="rounded-xl border border-neutral-200 p-3 sm:col-span-2" open={Boolean(formData.nameMr || formData.nameHi)}>
+        <summary className="cursor-pointer text-sm font-semibold">Marathi / Hindi (optional)</summary>
+        <p className="mt-1 text-xs text-neutral-500">Customers can switch the menu language. Empty fields show the English text.</p>
+        <div className="mt-3 grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="nameMr" className="label">Name (मराठी)</label>
+            <input id="nameMr" name="nameMr" value={formData.nameMr} onChange={handleChange} className="input" />
+          </div>
+          <div>
+            <label htmlFor="nameHi" className="label">Name (हिंदी)</label>
+            <input id="nameHi" name="nameHi" value={formData.nameHi} onChange={handleChange} className="input" />
+          </div>
+          <div>
+            <label htmlFor="descriptionMr" className="label">Description (मराठी)</label>
+            <textarea id="descriptionMr" name="descriptionMr" rows={2} value={formData.descriptionMr} onChange={handleChange} className="input" />
+          </div>
+          <div>
+            <label htmlFor="descriptionHi" className="label">Description (हिंदी)</label>
+            <textarea id="descriptionHi" name="descriptionHi" rows={2} value={formData.descriptionHi} onChange={handleChange} className="input" />
+          </div>
+        </div>
+      </details>
       <label className="flex items-center gap-2 text-sm sm:col-span-2">
         <input name="isAvailable" type="checkbox" checked={formData.isAvailable} onChange={handleChange} />
-        Available (shown on customer menu)
+        In stock (shown on customer menu)
       </label>
       <div className="flex gap-2 sm:col-span-2">
         <button type="submit" disabled={saving} className="btn-primary">{saving ? 'Uploading…' : 'Save'}</button>
@@ -123,6 +179,16 @@ const MenuItemsPage = () => {
       loadItems();
     } catch (err) {
       toast.error(getErrorMessage(err, 'Could not delete item'));
+    }
+  };
+
+  const toggleStock = async (item) => {
+    try {
+      const res = await axios.patch(`/api/menu/item/${item._id}`, { isAvailable: !item.isAvailable });
+      setItems((prev) => prev.map((i) => (i._id === item._id ? res.data.data : i)));
+      toast.success(res.data.data.isAvailable ? `${item.name} is back in stock` : `${item.name} marked out of stock`);
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Could not update stock'));
     }
   };
 
@@ -193,7 +259,8 @@ const MenuItemsPage = () => {
               <p className="text-xs text-neutral-500">
                 {item.category} · ₹{item.price}
                 {item.type && ` · ${item.type}`}
-                {!item.isAvailable && ' · hidden'}
+                {item.tag && ` · ${TAG_LABELS[item.tag]}`}
+                {!item.isAvailable && <span className="font-semibold text-red-600"> · Out of stock</span>}
               </p>
               {item.modelFile ? (
                 <Link to={`/ar/${item._id}`} target="_blank" className="mt-1 inline-flex items-center gap-1 text-xs text-brand">
@@ -204,6 +271,14 @@ const MenuItemsPage = () => {
               )}
             </div>
 
+            <button
+              onClick={() => toggleStock(item)}
+              className={`btn-ghost whitespace-nowrap ${item.isAvailable ? '' : 'text-green-700'}`}
+              title={item.isAvailable ? 'Hide from customer menu' : 'Show on customer menu'}
+            >
+              {item.isAvailable ? <PackageX size={16} /> : <PackageCheck size={16} />}
+              <span className="hidden sm:inline">{item.isAvailable ? 'Out of stock' : 'In stock'}</span>
+            </button>
             <button onClick={() => setEditing(item)} className="btn-ghost" title="Edit">
               <Pencil size={16} />
             </button>

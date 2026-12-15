@@ -3,14 +3,26 @@ import { MenuItem } from "../models/menuItem.model.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
-import { removePublicFile } from "../utils/fileUtils.js";
+import { removePublicFile, toPublicUrl } from "../utils/fileUtils.js";
 
-const pickHotelFields = ({ name, address, contactInfo, description }) => ({
+const pickHotelFields = ({ name, address, contactInfo, description, themeColor }) => ({
   name,
   address,
   contactInfo,
   description,
+  themeColor: themeColor === undefined ? undefined : themeColor || null, // "" resets to the default
 });
+
+// Remove the just-uploaded logo when the request fails
+const cleanupLogoOnError = (handler) =>
+  asyncHandler(async (req, res, next) => {
+    try {
+      await handler(req, res, next);
+    } catch (error) {
+      await removePublicFile(toPublicUrl(req.file));
+      throw error;
+    }
+  });
 
 // Hotel by slug or 404
 export const findHotelBySlug = async (slug) => {
@@ -35,28 +47,33 @@ export const getMyHotels = asyncHandler(async (req, res) => {
 // GET /api/hotels/:hotelSlug (public: name shown on customer menu)
 export const getHotelPublic = asyncHandler(async (req, res) => {
   const hotel = await Hotel.findOne({ slug: req.params.hotelSlug.toLowerCase() })
-    .select("name slug address contactInfo description categories")
+    .select("name slug address contactInfo description categories logo themeColor")
     .lean();
   if (!hotel) throw new ApiError(404, "Hotel not found");
   return res.status(200).json(new ApiResponse(200, hotel, "Hotel fetched"));
 });
 
 // POST /api/hotels
-export const createHotel = asyncHandler(async (req, res) => {
+export const createHotel = cleanupLogoOnError(async (req, res) => {
   const count = await Hotel.countDocuments({ owner: req.user._id });
   if (count >= req.user.maxHotels) {
     throw new ApiError(403, `Hotel limit reached (${req.user.maxHotels}). Contact admin.`);
   }
 
-  const hotel = await Hotel.create({ ...pickHotelFields(req.body), owner: req.user._id });
+  const hotel = await Hotel.create({ ...pickHotelFields(req.body), logo: toPublicUrl(req.file), owner: req.user._id });
   return res.status(201).json(new ApiResponse(201, hotel, "Hotel added successfully"));
 });
 
-// PATCH /api/hotels/:hotelSlug (slug stays the same on rename)
-export const updateHotel = asyncHandler(async (req, res) => {
+// PATCH /api/hotels/:hotelSlug (slug stays the same on rename). Multipart: optional "logo" file, removeLogo=true
+export const updateHotel = cleanupLogoOnError(async (req, res) => {
   const hotel = await findOwnedHotel({ slug: req.params.hotelSlug }, req.user._id);
+  const oldLogo = hotel.logo;
+  const newLogo = req.file ? toPublicUrl(req.file) : String(req.body.removeLogo) === "true" ? null : undefined;
+
   hotel.set(pickHotelFields(req.body));
+  if (newLogo !== undefined) hotel.logo = newLogo;
   await hotel.save();
+  if (newLogo !== undefined) await removePublicFile(oldLogo);
   return res.status(200).json(new ApiResponse(200, hotel, "Hotel updated successfully"));
 });
 
@@ -95,13 +112,16 @@ export const updateHotelCategories = asyncHandler(async (req, res) => {
 
 // Deletes matching hotels with their menu items and uploaded files. Returns number of hotels removed.
 export const removeHotels = async (filter) => {
-  const hotels = await Hotel.find(filter).select("_id").lean();
+  const hotels = await Hotel.find(filter).select("_id logo").lean();
   const hotelIds = hotels.map((h) => h._id);
   const items = await MenuItem.find({ hotel: { $in: hotelIds } }).lean();
 
   await MenuItem.deleteMany({ hotel: { $in: hotelIds } });
   await Hotel.deleteMany({ _id: { $in: hotelIds } });
-  await Promise.all(items.flatMap((item) => [removePublicFile(item.image), removePublicFile(item.modelFile)]));
+  await Promise.all([
+    ...items.flatMap((item) => [removePublicFile(item.image), removePublicFile(item.modelFile)]),
+    ...hotels.map((h) => removePublicFile(h.logo)),
+  ]);
 
   return hotelIds.length;
 };

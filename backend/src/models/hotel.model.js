@@ -37,6 +37,12 @@ const hotelSchema = new Schema(
       type: String,
       trim: true,
     },
+    logo: String, // "/images/x.png"
+    // Customer menu accent colour, e.g. "#3b533b"; empty = app default
+    themeColor: {
+      type: String,
+      match: [/^#[0-9a-f]{6}$/i, "Theme colour must look like #3b533b"],
+    },
     // Menu categories in display order; menu items must use one of these
     categories: {
       type: [{ type: String, trim: true, maxlength: 50 }],

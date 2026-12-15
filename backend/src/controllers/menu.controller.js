@@ -5,7 +5,7 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { removePublicFile, toPublicUrl } from "../utils/fileUtils.js";
 import { findHotelBySlug, findOwnedHotel } from "./hotel.controller.js";
 
-const PUBLIC_ITEM_FIELDS = "name category description price image modelFile type";
+const PUBLIC_ITEM_FIELDS = "name category description price image modelFile type tag translations";
 
 const uploadedUrls = (req) => ({
   image: toPublicUrl(req.files?.image?.[0]),
@@ -13,12 +13,23 @@ const uploadedUrls = (req) => ({
 });
 
 // Multipart sends everything as strings
-const pickItemFields = ({ name, category, description, price, type, isAvailable }) => ({
+const pickTranslations = (body) => {
+  const keys = ["nameMr", "descriptionMr", "nameHi", "descriptionHi"];
+  if (keys.every((k) => body[k] === undefined)) return undefined; // e.g. stock toggle: leave as is
+  return {
+    mr: { name: body.nameMr || "", description: body.descriptionMr || "" },
+    hi: { name: body.nameHi || "", description: body.descriptionHi || "" },
+  };
+};
+
+const pickItemFields = ({ name, category, description, price, type, tag, isAvailable, ...rest }) => ({
   name,
   category,
   description,
   price: price === undefined || price === "" ? undefined : Number(price),
   type: type === undefined ? undefined : type || null, // "" clears the type
+  tag: tag === undefined ? undefined : tag || null,
+  translations: pickTranslations(rest),
   isAvailable: isAvailable === undefined ? undefined : String(isAvailable) === "true",
 });
 

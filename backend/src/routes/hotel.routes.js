@@ -9,16 +9,17 @@ import {
 } from "../controllers/hotel.controller.js";
 import { verifyJWT } from "../middlewares/auth.middleware.js";
 import { verifyOwner } from "../middlewares/role.middleware.js";
+import { hotelLogoUpload } from "../middlewares/multer.middleware.js";
 
 const router = Router();
 
-router.route("/").post(verifyJWT, verifyOwner, createHotel);
+router.route("/").post(verifyJWT, verifyOwner, hotelLogoUpload, createHotel);
 router.route("/mine").get(verifyJWT, verifyOwner, getMyHotels);
 
 router
   .route("/:hotelSlug")
   .get(getHotelPublic)
-  .patch(verifyJWT, verifyOwner, updateHotel)
+  .patch(verifyJWT, verifyOwner, hotelLogoUpload, updateHotel)
   .delete(verifyJWT, verifyOwner, deleteHotel);
 
 router.route("/:hotelSlug/categories").put(verifyJWT, verifyOwner, updateHotelCategories);

@@ -5,6 +5,7 @@ import multer from "multer";
 // field name -> folder under public/ and allowed extensions
 const UPLOAD_RULES = {
   image: { folder: "public/images", extensions: [".png", ".jpg", ".jpeg", ".webp"] },
+  logo: { folder: "public/images", extensions: [".png", ".jpg", ".jpeg", ".webp"] },
   modelFile: { folder: "public/models", extensions: [".glb"] },
 };
 
@@ -27,11 +28,15 @@ const fileFilter = (req, file, cb) => {
   cb(new multer.MulterError("LIMIT_UNEXPECTED_FILE", file.fieldname));
 };
 
-export const menuItemUpload = multer({
+const upload = multer({
   storage,
   fileFilter,
   limits: { fileSize: 50 * 1024 * 1024 }, // 3D models can be large
-}).fields([
+});
+
+export const hotelLogoUpload = upload.single("logo");
+
+export const menuItemUpload = upload.fields([
   { name: "image", maxCount: 1 },
   { name: "modelFile", maxCount: 1 },
 ]);

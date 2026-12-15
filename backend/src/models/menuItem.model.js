@@ -1,5 +1,10 @@
 import mongoose, { Schema } from "mongoose";
-import { ITEM_TYPES } from "../constants.js";
+import { ITEM_TAGS, ITEM_TYPES } from "../constants.js";
+
+const translation = {
+  name: { type: String, trim: true, maxlength: 255 },
+  description: { type: String, trim: true },
+};
 
 const menuItemSchema = new Schema(
   {
@@ -39,6 +44,15 @@ const menuItemSchema = new Schema(
     type: {
       type: String,
       enum: ITEM_TYPES,
+    },
+    tag: {
+      type: String,
+      enum: ITEM_TAGS,
+    },
+    // Optional Marathi / Hindi text; the menu falls back to name/description
+    translations: {
+      mr: translation,
+      hi: translation,
     },
     isAvailable: {
       type: Boolean,

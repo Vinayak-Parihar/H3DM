@@ -7,10 +7,13 @@ import CategoriesEditor from './CategoriesEditor';
 import MenuQrCode from './MenuQrCode';
 import { getErrorMessage } from '../../utils/api';
 
-const EMPTY_FORM = { name: '', address: '', contactInfo: '', description: '' };
+const EMPTY_FORM = { name: '', address: '', contactInfo: '', description: '', themeColor: '' };
+const DEFAULT_THEME = '#3b533b'; // --color-brand in index.css
 
 const HotelForm = ({ initial, onSaved, onCancel }) => {
-  const [formData, setFormData] = useState(initial || EMPTY_FORM);
+  const [formData, setFormData] = useState({ ...EMPTY_FORM, ...initial });
+  const [logo, setLogo] = useState(null);
+  const [removeLogo, setRemoveLogo] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const handleChange = (e) => {
@@ -20,9 +23,14 @@ const HotelForm = ({ initial, onSaved, onCancel }) => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSaving(true);
+    const body = new FormData();
+    for (const key of Object.keys(EMPTY_FORM)) body.append(key, formData[key] ?? '');
+    if (logo) body.append('logo', logo);
+    else if (removeLogo) body.append('removeLogo', 'true');
+
     try {
-      if (initial?._id) await axios.patch(`/api/hotels/${initial.slug}`, formData);
-      else await axios.post('/api/hotels', formData);
+      if (initial?._id) await axios.patch(`/api/hotels/${initial.slug}`, body);
+      else await axios.post('/api/hotels', body);
       toast.success(initial?._id ? 'Hotel updated' : 'Hotel added');
       onSaved();
     } catch (err) {
@@ -49,6 +57,34 @@ const HotelForm = ({ initial, onSaved, onCancel }) => {
       <div className="sm:col-span-2">
         <label htmlFor="description" className="label">Description</label>
         <textarea id="description" name="description" rows={2} value={formData.description || ''} onChange={handleChange} className="input" />
+      </div>
+      <div>
+        <label htmlFor="logo" className="label">Logo {initial?.logo && '(leave empty to keep)'}</label>
+        <input id="logo" name="logo" type="file" accept=".png,.jpg,.jpeg,.webp" onChange={(e) => setLogo(e.target.files[0] || null)} className="input" />
+        {initial?.logo && !logo && (
+          <label className="mt-2 flex items-center gap-2 text-sm">
+            <img src={initial.logo} alt="" className="h-8 w-8 rounded-lg object-cover" />
+            <input type="checkbox" checked={removeLogo} onChange={(e) => setRemoveLogo(e.target.checked)} /> Remove logo
+          </label>
+        )}
+      </div>
+      <div>
+        <label htmlFor="themeColor" className="label">Menu colour</label>
+        <div className="flex items-center gap-2">
+          <input
+            id="themeColor"
+            type="color"
+            value={formData.themeColor || DEFAULT_THEME}
+            onChange={(e) => setFormData((prev) => ({ ...prev, themeColor: e.target.value }))}
+            className="h-10 w-14 cursor-pointer rounded-lg border border-neutral-300"
+          />
+          <span className="font-mono text-xs text-neutral-500">{formData.themeColor || 'Default'}</span>
+          {formData.themeColor && (
+            <button type="button" onClick={() => setFormData((prev) => ({ ...prev, themeColor: '' }))} className="text-xs text-neutral-500 underline">
+              Reset
+            </button>
+          )}
+        </div>
       </div>
       <div className="flex gap-2 sm:col-span-2">
         <button type="submit" disabled={saving} className="btn-primary">{saving ? 'Saving…' : 'Save'}</button>
@@ -125,7 +161,11 @@ const HotelsPage = () => {
       <div className="grid gap-4 md:grid-cols-2">
         {hotels.map((hotel) => (
           <div key={hotel._id} className="card">
-            <h2 className="text-lg font-bold">{hotel.name}</h2>
+            <div className="flex items-center gap-3">
+              {hotel.logo && <img src={hotel.logo} alt="" className="h-10 w-10 rounded-xl object-cover" />}
+              <h2 className="text-lg font-bold">{hotel.name}</h2>
+              {hotel.themeColor && <span className="h-4 w-4 rounded-full" style={{ background: hotel.themeColor }} title={`Menu colour ${hotel.themeColor}`} />}
+            </div>
             <p className="font-mono text-xs text-brand">/menu/{hotel.slug}</p>
             {hotel.address && <p className="text-sm text-neutral-500">{hotel.address}</p>}
             {hotel.contactInfo && <p className="text-sm text-neutral-500">{hotel.contactInfo}</p>}
