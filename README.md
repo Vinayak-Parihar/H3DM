@@ -33,6 +33,15 @@ Uploaded photos and models are stored in `backend/public/images` and `backend/pu
 - `/admin/owners`, `/admin/users/new`: admin
 - `/owner/hotels`, `/owner/hotels/:hotelId/menu`: owner
 
+## Creating an admin
+
+```bash
+cd backend
+npm run seed:admin   # asks for username, email and password (hidden)
+```
+
+Entering an existing username resets that user's password and makes them admin.
+
 ## Migrating the old MySQL data
 
 With XAMPP MySQL running and the old `.glb`/image files copied into `backend/public/`:
