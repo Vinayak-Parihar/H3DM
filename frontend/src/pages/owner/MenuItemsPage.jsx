@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { Link, useOutletContext, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { ArrowLeft, Box, ExternalLink, ImageOff, PackageCheck, PackageX, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, Box, ExternalLink, ImageOff, PackageCheck, PackageX, Pencil, Plus, Trash2 } from 'lucide-react';
 import { getErrorMessage } from '../../utils/api';
 
 const EMPTY_FORM = {
@@ -192,6 +192,31 @@ const MenuItemsPage = () => {
     }
   };
 
+  // Items grouped by the hotel's category order (unknown categories last)
+  const categoryOrder = [...(hotel?.categories || []), ...new Set(items.map((i) => i.category))].filter(
+    (c, i, all) => all.indexOf(c) === i
+  );
+  const groups = categoryOrder
+    .map((category) => ({ category, items: items.filter((i) => i.category === category) }))
+    .filter((g) => g.items.length);
+
+  const moveItem = async (category, index, direction) => {
+    const reordered = groups.map((g) => {
+      if (g.category !== category) return g.items;
+      const list = [...g.items];
+      [list[index], list[index + direction]] = [list[index + direction], list[index]];
+      return list;
+    });
+    const next = reordered.flat();
+    setItems(next);
+    try {
+      await axios.put(`/api/menu/owner/${hotelSlug}/order`, { itemIds: next.map((i) => i._id) });
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Could not save order'));
+      loadItems();
+    }
+  };
+
   const canAdd = items.length < user.maxMenuItemsPerHotel;
 
   return (
@@ -243,51 +268,76 @@ const MenuItemsPage = () => {
       {loading && <p className="text-neutral-500">Loading…</p>}
       {!loading && items.length === 0 && <p className="text-neutral-500">No items yet.</p>}
 
-      <div className="flex flex-col gap-3">
-        {items.map((item) => (
-          <div key={item._id} className={`card flex items-center gap-4 p-4 ${item.isAvailable ? '' : 'opacity-60'}`}>
-            {item.image ? (
-              <img src={item.image} alt={item.name} className="h-16 w-16 shrink-0 rounded-xl object-cover" />
-            ) : (
-              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-neutral-100 text-neutral-400">
-                <ImageOff size={20} />
+      {groups.map((group) => (
+        <section key={group.category} className="mb-6">
+          <h2 className="mb-2 text-sm font-bold uppercase tracking-wide text-neutral-500">{group.category}</h2>
+          <div className="flex flex-col gap-3">
+            {group.items.map((item, index) => (
+              <div key={item._id} className={`card flex items-center gap-3 p-4 sm:gap-4 ${item.isAvailable ? '' : 'opacity-60'}`}>
+                <div className="flex shrink-0 flex-col">
+                  <button
+                    onClick={() => moveItem(group.category, index, -1)}
+                    disabled={index === 0}
+                    className="rounded p-1 text-neutral-500 hover:bg-neutral-100 disabled:opacity-25"
+                    aria-label={`Move ${item.name} up`}
+                    title="Move up"
+                  >
+                    <ArrowUp size={16} />
+                  </button>
+                  <button
+                    onClick={() => moveItem(group.category, index, 1)}
+                    disabled={index === group.items.length - 1}
+                    className="rounded p-1 text-neutral-500 hover:bg-neutral-100 disabled:opacity-25"
+                    aria-label={`Move ${item.name} down`}
+                    title="Move down"
+                  >
+                    <ArrowDown size={16} />
+                  </button>
+                </div>
+                {item.image ? (
+                  <img src={item.image} alt={item.name} className="h-16 w-16 shrink-0 rounded-xl object-cover" />
+                ) : (
+                  <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-neutral-100 text-neutral-400">
+                    <ImageOff size={20} />
+                  </div>
+                )}
+    
+                <div className="min-w-0 flex-1">
+                  <p className="font-bold">{item.name}</p>
+                  <p className="text-xs text-neutral-500">
+                    ₹{item.price}
+                    {item.type && ` · ${item.type}`}
+                    {item.tag && ` · ${TAG_LABELS[item.tag]}`}
+                    {!item.isAvailable && <span className="font-semibold text-red-600"> · Out of stock</span>}
+                  </p>
+                  {item.modelFile ? (
+                    <Link to={`/ar/${item._id}`} target="_blank" className="mt-1 inline-flex items-center gap-1 text-xs text-brand">
+                      <Box size={12} /> 3D model
+                    </Link>
+                  ) : (
+                    <p className="mt-1 text-xs text-orange-600">No 3D model</p>
+                  )}
+                </div>
+    
+                <button
+                  onClick={() => toggleStock(item)}
+                  className={`btn-ghost whitespace-nowrap ${item.isAvailable ? '' : 'text-green-700'}`}
+                  title={item.isAvailable ? 'Hide from customer menu' : 'Show on customer menu'}
+                >
+                  {item.isAvailable ? <PackageX size={16} /> : <PackageCheck size={16} />}
+                  <span className="hidden sm:inline">{item.isAvailable ? 'Out of stock' : 'In stock'}</span>
+                </button>
+                <button onClick={() => setEditing(item)} className="btn-ghost" title="Edit">
+                  <Pencil size={16} />
+                </button>
+                <button onClick={() => handleDelete(item)} className="btn-ghost text-red-600" title="Delete">
+                  <Trash2 size={16} />
+                </button>
               </div>
-            )}
-
-            <div className="min-w-0 flex-1">
-              <p className="font-bold">{item.name}</p>
-              <p className="text-xs text-neutral-500">
-                {item.category} · ₹{item.price}
-                {item.type && ` · ${item.type}`}
-                {item.tag && ` · ${TAG_LABELS[item.tag]}`}
-                {!item.isAvailable && <span className="font-semibold text-red-600"> · Out of stock</span>}
-              </p>
-              {item.modelFile ? (
-                <Link to={`/ar/${item._id}`} target="_blank" className="mt-1 inline-flex items-center gap-1 text-xs text-brand">
-                  <Box size={12} /> 3D model
-                </Link>
-              ) : (
-                <p className="mt-1 text-xs text-orange-600">No 3D model</p>
-              )}
-            </div>
-
-            <button
-              onClick={() => toggleStock(item)}
-              className={`btn-ghost whitespace-nowrap ${item.isAvailable ? '' : 'text-green-700'}`}
-              title={item.isAvailable ? 'Hide from customer menu' : 'Show on customer menu'}
-            >
-              {item.isAvailable ? <PackageX size={16} /> : <PackageCheck size={16} />}
-              <span className="hidden sm:inline">{item.isAvailable ? 'Out of stock' : 'In stock'}</span>
-            </button>
-            <button onClick={() => setEditing(item)} className="btn-ghost" title="Edit">
-              <Pencil size={16} />
-            </button>
-            <button onClick={() => handleDelete(item)} className="btn-ghost text-red-600" title="Delete">
-              <Trash2 size={16} />
-            </button>
+            ))}
           </div>
-        ))}
-      </div>
+        </section>
+      ))}
     </div>
   );
 };

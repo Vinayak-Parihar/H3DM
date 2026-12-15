@@ -54,6 +54,11 @@ const menuItemSchema = new Schema(
       mr: translation,
       hi: translation,
     },
+    // Position inside its category on the menu (lower first)
+    sortOrder: {
+      type: Number,
+      default: 0,
+    },
     isAvailable: {
       type: Boolean,
       default: true,

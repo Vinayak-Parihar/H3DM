@@ -2,14 +2,14 @@
 
 Status: ✅ done · ⬜ planned
 
-**Progress:** 8 of 17 done (1, 2, 3, 4, 5, 8, 11, 17)
+**Progress:** 10 of 17 done (1, 2, 3, 4, 5, 8, 9, 10, 11, 17)
 
 ## Customer menu
 
 | # | Feature | Status | Notes |
 |---|---------|--------|-------|
 | 1 | Search box | ✅ | Find an item by name |
-| 2 | Veg / non-veg filter | ✅ | Icon buttons: tap the green or red mark to show only veg or only non-veg |
+| 2 | Veg / non-veg filter | ✅ | Icon buttons: tap the green or red mark to show only veg or only non-veg. Each can be turned off in My Hotels → edit → Menu settings (e.g. pure-veg hotels) |
 | 3 | Hotel info on the menu | ✅ | Description, address (opens Google Maps) and phone/email (tap to call or mail) under the heading |
 | 4 | Language toggle (English / Marathi / Hindi) | ✅ | Owner fills Marathi/Hindi name and description in the item form; EN / मराठी / हिंदी buttons appear on the menu once any item has them. Empty fields fall back to English; category names stay as entered |
 | 5 | "Bestseller" / "Chef's special" tag | ✅ | Tag dropdown in the item form; badge above the item name on the menu |
@@ -27,8 +27,8 @@ Status: ✅ done · ⬜ planned
 | # | Feature | Status | Notes |
 |---|---------|--------|-------|
 | 8 | One-click out of stock | ✅ | Out of stock / In stock button on each item in Menu items; hidden items show a red "Out of stock" label |
-| 9 | Reorder items | ⬜ | Drag to arrange items inside a category |
-| 10 | Scan analytics | ⬜ | Menu opens per day, most viewed 3D/AR items |
+| 9 | Reorder items | ✅ | Menu items page is grouped by category; ↑ / ↓ arrows move an item inside its category, and the customer menu follows that order |
+| 10 | Scan analytics | ✅ | My Hotels → Stats: menu opens today / 7 / 30 / 90 days, daily bar chart, most viewed 3D/AR items. Counted once per browser session; owner's own views count too |
 | 11 | Hotel logo and theme colour | ✅ | Set in My Hotels → edit. Logo shows at the top of the menu; colour replaces the green on chips, 3D buttons and prices |
 
 ## 3D / AR

@@ -65,7 +65,7 @@ export const getHotelMenu = asyncHandler(async (req, res) => {
   const hotel = await findHotelBySlug(req.params.hotelSlug);
   const items = await MenuItem.find({ hotel: hotel._id, isAvailable: true })
     .select(PUBLIC_ITEM_FIELDS)
-    .sort({ category: 1, name: 1 })
+    .sort({ sortOrder: 1, createdAt: 1 })
     .lean();
   return res.status(200).json(new ApiResponse(200, items, "Menu fetched"));
 });
@@ -80,7 +80,7 @@ export const getMenuItem = asyncHandler(async (req, res) => {
 // GET /api/menu/owner/:hotelSlug (owner: all items incl. unavailable)
 export const getOwnerHotelItems = asyncHandler(async (req, res) => {
   const hotel = await findOwnedHotel({ slug: req.params.hotelSlug }, req.user._id);
-  const items = await MenuItem.find({ hotel: hotel._id }).sort({ createdAt: -1 }).lean();
+  const items = await MenuItem.find({ hotel: hotel._id }).sort({ sortOrder: 1, createdAt: 1 }).lean();
   return res.status(200).json(new ApiResponse(200, items, "Menu items fetched"));
 });
 
@@ -95,7 +95,7 @@ export const addMenuItem = cleanupOnError(async (req, res) => {
   assertCategoryAllowed(hotel, req.body.category ?? "");
 
   const item = await MenuItem.create(
-    withoutUndefined({ ...pickItemFields(req.body), ...uploadedUrls(req), hotel: hotel._id })
+    withoutUndefined({ ...pickItemFields(req.body), ...uploadedUrls(req), hotel: hotel._id, sortOrder: count })
   );
   return res.status(201).json(new ApiResponse(201, item, "Menu item added successfully"));
 });
@@ -112,6 +112,24 @@ export const updateMenuItem = cleanupOnError(async (req, res) => {
   await Promise.all(replacedFiles.map(removePublicFile));
 
   return res.status(200).json(new ApiResponse(200, item, "Menu item updated successfully"));
+});
+
+// PUT /api/menu/owner/:hotelSlug/order  body: { itemIds: [...] } (every item of the hotel, in menu order)
+export const reorderMenuItems = asyncHandler(async (req, res) => {
+  const hotel = await findOwnedHotel({ slug: req.params.hotelSlug }, req.user._id);
+  const { itemIds } = req.body;
+  if (!Array.isArray(itemIds)) throw new ApiError(400, "itemIds must be a list");
+
+  const existing = await MenuItem.find({ hotel: hotel._id }).select("_id").lean();
+  const ids = new Set(existing.map((i) => String(i._id)));
+  if (itemIds.length !== ids.size || new Set(itemIds).size !== ids.size || !itemIds.every((id) => ids.has(String(id)))) {
+    throw new ApiError(400, "Send every item of this hotel exactly once");
+  }
+
+  await MenuItem.bulkWrite(
+    itemIds.map((id, index) => ({ updateOne: { filter: { _id: id }, update: { $set: { sortOrder: index } } } }))
+  );
+  return res.status(200).json(new ApiResponse(200, {}, "Order saved"));
 });
 
 // DELETE /api/menu/item/:itemId

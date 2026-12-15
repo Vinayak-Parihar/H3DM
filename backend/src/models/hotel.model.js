@@ -43,6 +43,9 @@ const hotelSchema = new Schema(
       type: String,
       match: [/^#[0-9a-f]{6}$/i, "Theme colour must look like #3b533b"],
     },
+    // Customer menu settings: which food-type filter buttons to show
+    showVegFilter: { type: Boolean, default: true },
+    showNonVegFilter: { type: Boolean, default: true },
     // Menu categories in display order; menu items must use one of these
     categories: {
       type: [{ type: String, trim: true, maxlength: 50 }],

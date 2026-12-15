@@ -1,16 +1,21 @@
 import { Hotel } from "../models/hotel.model.js";
 import { MenuItem } from "../models/menuItem.model.js";
+import { DailyStat } from "../models/dailyStat.model.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { removePublicFile, toPublicUrl } from "../utils/fileUtils.js";
 
-const pickHotelFields = ({ name, address, contactInfo, description, themeColor }) => ({
+const toBool = (value) => (value === undefined ? undefined : String(value) === "true"); // multipart sends strings
+
+const pickHotelFields = ({ name, address, contactInfo, description, themeColor, showVegFilter, showNonVegFilter }) => ({
   name,
   address,
   contactInfo,
   description,
   themeColor: themeColor === undefined ? undefined : themeColor || null, // "" resets to the default
+  showVegFilter: toBool(showVegFilter),
+  showNonVegFilter: toBool(showNonVegFilter),
 });
 
 // Remove the just-uploaded logo when the request fails
@@ -47,7 +52,7 @@ export const getMyHotels = asyncHandler(async (req, res) => {
 // GET /api/hotels/:hotelSlug (public: name shown on customer menu)
 export const getHotelPublic = asyncHandler(async (req, res) => {
   const hotel = await Hotel.findOne({ slug: req.params.hotelSlug.toLowerCase() })
-    .select("name slug address contactInfo description categories logo themeColor")
+    .select("name slug address contactInfo description categories logo themeColor showVegFilter showNonVegFilter")
     .lean();
   if (!hotel) throw new ApiError(404, "Hotel not found");
   return res.status(200).json(new ApiResponse(200, hotel, "Hotel fetched"));
@@ -70,7 +75,7 @@ export const updateHotel = cleanupLogoOnError(async (req, res) => {
   const oldLogo = hotel.logo;
   const newLogo = req.file ? toPublicUrl(req.file) : String(req.body.removeLogo) === "true" ? null : undefined;
 
-  hotel.set(pickHotelFields(req.body));
+  hotel.set(Object.fromEntries(Object.entries(pickHotelFields(req.body)).filter(([, v]) => v !== undefined)));
   if (newLogo !== undefined) hotel.logo = newLogo;
   await hotel.save();
   if (newLogo !== undefined) await removePublicFile(oldLogo);
@@ -118,6 +123,7 @@ export const removeHotels = async (filter) => {
 
   await MenuItem.deleteMany({ hotel: { $in: hotelIds } });
   await Hotel.deleteMany({ _id: { $in: hotelIds } });
+  await DailyStat.deleteMany({ hotel: { $in: hotelIds } });
   await Promise.all([
     ...items.flatMap((item) => [removePublicFile(item.image), removePublicFile(item.modelFile)]),
     ...hotels.map((h) => removePublicFile(h.logo)),

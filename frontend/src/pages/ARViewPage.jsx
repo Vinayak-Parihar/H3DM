@@ -3,7 +3,7 @@ import axios from 'axios';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Box } from 'lucide-react';
 import '@google/model-viewer';
-import { getErrorMessage } from '../utils/api';
+import { getErrorMessage, trackViewOnce } from '../utils/api';
 
 // Markerless AR: WebXR (Android Chrome), Scene Viewer (Android), Quick Look (iOS)
 const ARViewPage = () => {
@@ -20,6 +20,7 @@ const ARViewPage = () => {
       .then((res) => {
         if (!res.data.data.modelFile) throw new Error('No 3D model for this dish.');
         setItem(res.data.data);
+        trackViewOnce(`/api/menu/item/${itemId}/view`);
       })
       .catch((err) => setError(err.response ? getErrorMessage(err) : err.message));
   }, [itemId]);

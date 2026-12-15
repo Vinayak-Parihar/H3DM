@@ -2,12 +2,20 @@ import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { Link, useOutletContext } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { ExternalLink, Pencil, Plus, QrCode, Tags, Trash2, UtensilsCrossed } from 'lucide-react';
+import { BarChart3, ExternalLink, Pencil, Plus, QrCode, Tags, Trash2, UtensilsCrossed } from 'lucide-react';
 import CategoriesEditor from './CategoriesEditor';
 import MenuQrCode from './MenuQrCode';
 import { getErrorMessage } from '../../utils/api';
 
-const EMPTY_FORM = { name: '', address: '', contactInfo: '', description: '', themeColor: '' };
+const EMPTY_FORM = {
+  name: '',
+  address: '',
+  contactInfo: '',
+  description: '',
+  themeColor: '',
+  showVegFilter: true,
+  showNonVegFilter: true,
+};
 const DEFAULT_THEME = '#3b533b'; // --color-brand in index.css
 
 const HotelForm = ({ initial, onSaved, onCancel }) => {
@@ -17,7 +25,8 @@ const HotelForm = ({ initial, onSaved, onCancel }) => {
   const [saving, setSaving] = useState(false);
 
   const handleChange = (e) => {
-    setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+    const { name, value, type, checked } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: type === 'checkbox' ? checked : value }));
   };
 
   const handleSubmit = async (e) => {
@@ -86,6 +95,20 @@ const HotelForm = ({ initial, onSaved, onCancel }) => {
           )}
         </div>
       </div>
+      <fieldset className="rounded-xl border border-neutral-200 p-3 sm:col-span-2">
+        <legend className="px-1 text-sm font-semibold">Menu settings</legend>
+        <p className="mb-2 text-xs text-neutral-500">Filter buttons customers see next to the search box. A pure-veg hotel can turn off the non-veg filter.</p>
+        <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+          <label className="flex items-center gap-2">
+            <input type="checkbox" name="showVegFilter" checked={formData.showVegFilter} onChange={handleChange} />
+            Show veg filter
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" name="showNonVegFilter" checked={formData.showNonVegFilter} onChange={handleChange} />
+            Show non-veg filter
+          </label>
+        </div>
+      </fieldset>
       <div className="flex gap-2 sm:col-span-2">
         <button type="submit" disabled={saving} className="btn-primary">{saving ? 'Saving…' : 'Save'}</button>
         <button type="button" onClick={onCancel} className="btn-ghost">Cancel</button>
@@ -180,6 +203,9 @@ const HotelsPage = () => {
               <a href={`/menu/${hotel.slug}`} target="_blank" rel="noreferrer" className="btn-ghost">
                 <ExternalLink size={16} /> Customer menu
               </a>
+              <Link to={`/owner/hotels/${hotel.slug}/stats`} className="btn-ghost">
+                <BarChart3 size={16} /> Stats
+              </Link>
               <button onClick={() => setCategoriesFor(hotel._id)} className="btn-ghost">
                 <Tags size={16} /> Categories
               </button>

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { Link, useParams } from 'react-router-dom';
 import { Box, ChefHat, ImageOff, Mail, MapPin, Phone, Search, Star } from 'lucide-react';
-import { getErrorMessage } from '../utils/api';
+import { getErrorMessage, trackViewOnce } from '../utils/api';
 
 // Indian food marks: green square + dot = veg, red square + dot = non-veg
 const FOOD_MARKS = {
@@ -166,6 +166,7 @@ const MenuPage = () => {
       .then(([hotelRes, menuRes]) => {
         setHotel(hotelRes.data.data);
         setItems(menuRes.data.data);
+        trackViewOnce(`/api/hotels/${hotelSlug}/view`);
       })
       .catch((err) => setError(getErrorMessage(err, 'Failed to load menu. Please try again later.')))
       .finally(() => setLoading(false));
@@ -191,8 +192,19 @@ const MenuPage = () => {
   }, [hotel, items]);
 
   // Search matches the name in any language
+  // Owner can hide either filter button in My Hotels → Menu settings (missing = shown)
+  const foodFilters = [
+    hotel?.showVegFilter !== false && 'veg',
+    hotel?.showNonVegFilter !== false && 'non-veg',
+  ].filter(Boolean);
+
+  // Hotel category order first; inside a category the server already sorts by the owner's order
+  const sortedItems = useMemo(
+    () => [...items].sort((a, b) => categories.indexOf(a.category) - categories.indexOf(b.category)),
+    [items, categories]
+  );
   const query = search.trim().toLowerCase();
-  const visibleItems = items.filter(
+  const visibleItems = sortedItems.filter(
     (item) =>
       (activeCategory === 'All' || item.category === activeCategory) &&
       (!typeFilter || item.type === typeFilter) &&
@@ -244,7 +256,7 @@ const MenuPage = () => {
               className="w-full bg-transparent text-sm outline-none"
             />
           </label>
-          {['veg', 'non-veg'].map((type) => (
+          {foodFilters.map((type) => (
             <button
               key={type}
               type="button"
