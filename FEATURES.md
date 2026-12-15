@@ -28,7 +28,7 @@ Status: ✅ done · ⬜ planned
 |---|---------|--------|-------|
 | 8 | One-click out of stock | ✅ | Out of stock / In stock button on each item in Menu items; hidden items show a red "Out of stock" label |
 | 9 | Reorder items | ✅ | Menu items page is grouped by category; ↑ / ↓ arrows move an item inside its category, and the customer menu follows that order |
-| 10 | Scan analytics | ✅ | My Hotels → Stats: menu opens today / 7 / 30 / 90 days, daily bar chart, most viewed 3D/AR items. Counted once per browser session; owner's own views count too |
+| 10 | Scan analytics | ✅ | My Hotels → Stats: menu opens today / 7 / 30 / 90 days, daily bar chart, most viewed 3D/AR items, orders by status (New / Preparing / Served / Cancelled), earnings from served orders and most ordered items. Views counted once per browser session; owner's own views count too |
 | 11 | Hotel logo and theme colour | ✅ | Set in My Hotels → edit. Logo shows at the top of the menu; colour replaces the green on chips, 3D buttons and prices |
 
 ## 3D / AR

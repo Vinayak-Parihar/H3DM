@@ -1,5 +1,7 @@
 import { DailyStat } from "../models/dailyStat.model.js";
 import { MenuItem } from "../models/menuItem.model.js";
+import { Order } from "../models/order.model.js";
+import { ORDER_STATUSES } from "../constants.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
@@ -38,6 +40,34 @@ export const getHotelStats = asyncHandler(async (req, res) => {
   const stats = await DailyStat.find({ hotel: hotel._id, date: { $gte: dates[0] } }).lean();
   const byDate = new Map(stats.map((s) => [s.date, s]));
 
+  // Orders in the same period (India days), split by status
+  const since = new Date(`${dates[0]}T00:00:00+05:30`);
+  const [orderAgg] = await Order.aggregate([
+    { $match: { hotel: hotel._id, createdAt: { $gte: since } } },
+    {
+      $facet: {
+        byStatus: [{ $group: { _id: "$status", count: { $sum: 1 }, total: { $sum: "$total" } } }],
+        byDay: [
+          { $group: { _id: { $dateToString: { date: "$createdAt", format: "%Y-%m-%d", timezone: "Asia/Kolkata" } }, count: { $sum: 1 } } },
+        ],
+        topItems: [
+          { $match: { status: { $ne: "cancelled" } } },
+          { $unwind: "$items" },
+          { $group: { _id: "$items.name", qty: { $sum: "$items.qty" } } },
+          { $sort: { qty: -1, _id: 1 } },
+          { $limit: 10 },
+        ],
+      },
+    },
+  ]);
+  const ordersByDay = new Map(orderAgg.byDay.map((d) => [d._id, d.count]));
+  const statusMap = new Map(orderAgg.byStatus.map((s) => [s._id, s]));
+  const orders = {
+    byStatus: Object.fromEntries(ORDER_STATUSES.map((s) => [s, statusMap.get(s)?.count || 0])),
+    revenue: statusMap.get("served")?.total || 0, // only served orders count as earned
+    topItems: orderAgg.topItems.map((i) => ({ name: i._id, qty: i.qty })),
+  };
+
   const modelTotals = new Map();
   const daily = dates.map((date) => {
     const s = byDate.get(date);
@@ -46,7 +76,7 @@ export const getHotelStats = asyncHandler(async (req, res) => {
       modelViews += count;
       modelTotals.set(itemId, (modelTotals.get(itemId) || 0) + count);
     }
-    return { date, menuViews: s?.menuViews || 0, modelViews };
+    return { date, menuViews: s?.menuViews || 0, modelViews, orders: ordersByDay.get(date) || 0 };
   });
 
   const items = await MenuItem.find({ hotel: hotel._id, _id: { $in: [...modelTotals.keys()] } })
@@ -57,5 +87,5 @@ export const getHotelStats = asyncHandler(async (req, res) => {
     .sort((a, b) => b.views - a.views)
     .slice(0, 10);
 
-  return res.status(200).json(new ApiResponse(200, { hotel: { name: hotel.name, slug: hotel.slug }, daily, topItems }, "Stats fetched"));
+  return res.status(200).json(new ApiResponse(200, { hotel: { name: hotel.name, slug: hotel.slug }, daily, topItems, orders }, "Stats fetched"));
 });

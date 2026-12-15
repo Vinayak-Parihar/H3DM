@@ -7,6 +7,14 @@ import { getErrorMessage } from '../../utils/api';
 
 const RANGES = [7, 30, 90];
 
+// Same colours as the Orders page badges
+const ORDER_STATUS = [
+  ['new', 'New', 'bg-blue-100 text-blue-800'],
+  ['preparing', 'Preparing', 'bg-amber-100 text-amber-800'],
+  ['served', 'Served', 'bg-green-100 text-green-800'],
+  ['cancelled', 'Cancelled', 'bg-neutral-200 text-neutral-600'],
+];
+
 const shortDate = (date) =>
   new Date(`${date}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 
@@ -66,6 +74,9 @@ const StatsPage = () => {
   const total3d = daily.reduce((sum, d) => sum + d.modelViews, 0);
   const today = daily.at(-1)?.menuViews || 0;
   const topMax = Math.max(...(stats?.topItems || []).map((i) => i.views), 1);
+  const orderCounts = stats?.orders.byStatus || {};
+  const totalOrders = Object.values(orderCounts).reduce((sum, n) => sum + n, 0);
+  const orderedMax = Math.max(...(stats?.orders.topItems || []).map((i) => i.qty), 1);
 
   return (
     <div>
@@ -100,6 +111,43 @@ const StatsPage = () => {
           </div>
 
           <div className="card mb-6">
+            <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="font-bold">Orders, last {days} days</h2>
+              <p className="text-sm text-neutral-500">
+                Earned (served): <span className="text-lg font-bold text-neutral-900">₹{stats.orders.revenue.toLocaleString('en-IN')}</span>
+              </p>
+            </div>
+            {totalOrders === 0 ? (
+              <p className="text-sm text-neutral-500">No orders in this period. Turn on table ordering in My Hotels → edit → Menu settings.</p>
+            ) : (
+              <>
+                <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
+                  <div className="rounded-xl bg-neutral-50 p-3">
+                    <p className="text-xs text-neutral-500">All orders</p>
+                    <p className="text-2xl font-bold tabular-nums">{totalOrders}</p>
+                  </div>
+                  {ORDER_STATUS.map(([key, label, style]) => (
+                    <div key={key} className="rounded-xl bg-neutral-50 p-3">
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${style}`}>{label}</span>
+                      <p className="mt-1 text-2xl font-bold tabular-nums">{orderCounts[key]}</p>
+                    </div>
+                  ))}
+                </div>
+                <h3 className="mb-3 text-sm font-semibold">Most ordered items</h3>
+                <ol className="flex flex-col gap-3">
+                  {stats.orders.topItems.map((item) => (
+                    <li key={item.name} className="grid grid-cols-[minmax(0,10rem)_1fr_auto] items-center gap-3 text-sm">
+                      <span className="truncate">{item.name}</span>
+                      <span className="h-3 rounded-r bg-brand" style={{ width: `${(item.qty / orderedMax) * 100}%` }} />
+                      <span className="tabular-nums text-neutral-600">{item.qty} sold</span>
+                    </li>
+                  ))}
+                </ol>
+              </>
+            )}
+          </div>
+
+          <div className="card mb-6">
             <h2 className="mb-4 font-bold">Menu opens per day</h2>
             {totalOpens ? <DailyBars daily={daily} /> : <p className="text-sm text-neutral-500">No menu opens in this period yet. Share the QR code to start.</p>}
             {totalOpens > 0 && (
@@ -107,7 +155,7 @@ const StatsPage = () => {
                 <summary className="cursor-pointer text-neutral-500">Show as table</summary>
                 <table className="mt-2 w-full text-left text-sm">
                   <thead className="text-xs text-neutral-500">
-                    <tr><th className="py-1">Date</th><th className="py-1 text-right">Menu opens</th><th className="py-1 text-right">3D views</th></tr>
+                    <tr><th className="py-1">Date</th><th className="py-1 text-right">Menu opens</th><th className="py-1 text-right">3D views</th><th className="py-1 text-right">Orders</th></tr>
                   </thead>
                   <tbody>
                     {[...daily].reverse().map((d) => (
@@ -115,6 +163,7 @@ const StatsPage = () => {
                         <td className="py-1">{shortDate(d.date)}</td>
                         <td className="py-1 text-right tabular-nums">{d.menuViews}</td>
                         <td className="py-1 text-right tabular-nums">{d.modelViews}</td>
+                        <td className="py-1 text-right tabular-nums">{d.orders}</td>
                       </tr>
                     ))}
                   </tbody>
