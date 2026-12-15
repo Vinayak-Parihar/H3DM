@@ -40,5 +40,5 @@ With XAMPP MySQL running and the old `.glb`/image files copied into `backend/pub
 ```bash
 cd backend
 npm run migrate            # refuses if MongoDB already has users
-npm run migrate -- --force # wipe and re-import
+npm run migrate -- --wipe # wipe and re-import
 ```

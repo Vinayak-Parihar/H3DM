@@ -1,6 +1,6 @@
 // One-time copy of the old XAMPP MySQL data (hotel_menu_db) into MongoDB.
 // Usage: npm run migrate            (refuses if MongoDB already has users)
-//        npm run migrate -- --force (wipes users/hotels/menu items first)
+//        npm run migrate -- --wipe (wipes users/hotels/menu items first)
 import fs from "node:fs";
 import path from "node:path";
 import mysql from "mysql2/promise";
@@ -11,7 +11,7 @@ import { Hotel } from "./models/hotel.model.js";
 import { MenuItem } from "./models/menuItem.model.js";
 import { ITEM_TYPES } from "./constants.js";
 
-const force = process.argv.includes("--force");
+const force = process.argv.includes("--wipe");
 
 // Old paths look like "HotelAR_Backend/models/x.glb" or "/models/x.glb"; files now live in public/<folder>
 const toPublicUrl = (oldPath, folder) => {
@@ -24,7 +24,7 @@ const main = async () => {
   await connectDB();
 
   if (!force && (await User.estimatedDocumentCount()) > 0) {
-    throw new Error("MongoDB already has users. Re-run with --force to wipe and re-import.");
+    throw new Error("MongoDB already has users. Re-run with --wipe to wipe and re-import.");
   }
 
   const sql = await mysql.createConnection({
@@ -45,10 +45,14 @@ const main = async () => {
   // PHP writes "$2y$", node bcrypt expects "$2b$" (same algorithm).
   const userIdMap = new Map();
   for (const u of users) {
+    // Old app allowed empty emails; ".invalid" is a reserved TLD, so this can never reach a real inbox
+    const email = u.email || `${u.username.replace(/\W+/g, "_")}@no-email.invalid`;
+    if (!u.email) console.warn(`User #${u.id} "${u.username}" has no email, using ${email}`);
+
     const [doc] = await User.insertMany([
       {
         username: u.username,
-        email: u.email,
+        email,
         phoneNumber: u.phone_number || undefined,
         role: u.role,
         password: u.password_hash.replace(/^\$2y\$/, "$2b$"),
