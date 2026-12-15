@@ -2,7 +2,7 @@
 
 Status: ✅ done · ⬜ planned
 
-**Progress:** 10 of 17 done (1, 2, 3, 4, 5, 8, 9, 10, 11, 17)
+**Progress:** 11 of 17 done (1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 17)
 
 ## Customer menu
 
@@ -19,7 +19,7 @@ Status: ✅ done · ⬜ planned
 
 | # | Feature | Status | Notes |
 |---|---------|--------|-------|
-| 6 | Table QR codes and ordering | ⬜ | `/menu/:hotelSlug?table=5`, cart, live orders on the owner dashboard |
+| 6 | Table QR codes and ordering | ✅ | Turn on in My Hotels → edit → Menu settings and set the number of tables. QR button makes one QR per table (`/menu/:hotelSlug?table=5`). Customers add items, add a note and place the order, then see its status. Owner: Orders page (refreshes every 5 s) with Start preparing → Mark served / Cancel. Prices are always taken from the server |
 | 7 | Call waiter / ask for bill | ⬜ | Button on the menu, alert on the dashboard |
 
 ## Owner dashboard

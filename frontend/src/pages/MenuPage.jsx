@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Box, ChefHat, ImageOff, Mail, MapPin, Phone, Search, Star } from 'lucide-react';
 import { getErrorMessage, trackViewOnce } from '../utils/api';
+import { QtyStepper, TableOrder } from './TableOrder';
+import { ORDER_TEXT, useCart } from '../utils/order';
 
 // Indian food marks: green square + dot = veg, red square + dot = non-veg
 const FOOD_MARKS = {
@@ -81,8 +83,8 @@ const TagBadge = ({ tag, text }) => {
   );
 };
 
-const MenuItemCard = ({ item, lang }) => {
-  const text = UI_TEXT[lang];
+const MenuItemCard = ({ item, lang, qty, onQtyChange }) => {
+  const text = { ...UI_TEXT[lang], ...ORDER_TEXT[lang] };
   const { name, description } = itemText(item, lang);
   return (
     <div className="flex h-full gap-3 rounded-2xl bg-white p-3 shadow-sm sm:gap-4 sm:p-4">
@@ -114,7 +116,10 @@ const MenuItemCard = ({ item, lang }) => {
         {description && <p className="mt-1 line-clamp-2 text-xs text-neutral-400">{description}</p>}
       </div>
 
-      <div className="shrink-0 text-lg font-bold text-brand sm:text-xl">₹{item.price}</div>
+      <div className="flex shrink-0 flex-col items-end justify-between gap-2">
+        <div className="text-lg font-bold text-brand sm:text-xl">₹{item.price}</div>
+        {onQtyChange && <QtyStepper qty={qty || 0} onChange={onQtyChange} text={text} />}
+      </div>
     </div>
   );
 };
@@ -152,6 +157,9 @@ const HotelInfo = ({ hotel }) => {
 
 const MenuPage = () => {
   const { hotelSlug } = useParams();
+  const [searchParams] = useSearchParams();
+  const table = Number(searchParams.get('table'));
+  const [cart, setQty, clearCart] = useCart(hotelSlug, table);
   const [hotel, setHotel] = useState(null);
   const [items, setItems] = useState([]);
   const [activeCategory, setActiveCategory] = useState('All');
@@ -178,7 +186,9 @@ const MenuPage = () => {
     [items]
   );
   const activeLang = languages.includes(lang) ? lang : 'en';
-  const text = UI_TEXT[activeLang];
+  const text = { ...UI_TEXT[activeLang], ...ORDER_TEXT[activeLang] };
+  // Ordering only from a valid table QR of a hotel that takes orders
+  const canOrder = Boolean(hotel?.ordersEnabled) && Number.isInteger(table) && table >= 1 && table <= hotel.tableCount;
 
   const chooseLang = (l) => {
     setLang(l);
@@ -241,6 +251,9 @@ const MenuPage = () => {
           {hotel?.logo && <img src={hotel.logo} alt={`${hotel.name} logo`} className="h-12 w-12 rounded-xl bg-white object-cover shadow-sm" />}
           <p className="text-sm text-neutral-500">{hotel ? text.welcome(hotel.name) : 'Hello Customer!'}</p>
         </div>
+        {canOrder && (
+          <p className="mx-auto mt-1 w-fit rounded-full bg-brand px-3 py-0.5 text-xs font-bold text-white">{text.table(table)}</p>
+        )}
         <h1 className="mt-1 mb-2 text-center text-2xl font-bold">{text.heading}</h1>
         {hotel && <HotelInfo hotel={hotel} />}
 
@@ -290,7 +303,19 @@ const MenuPage = () => {
         </div>
       </header>
 
-      <section className="px-5 py-6 sm:px-8 lg:px-10">
+      <section className={`px-5 py-6 sm:px-8 lg:px-10 ${canOrder ? 'pb-24' : ''}`}>
+        {canOrder && (
+          <TableOrder
+            hotelSlug={hotelSlug}
+            table={table}
+            items={items}
+            cart={cart}
+            setQty={setQty}
+            clearCart={clearCart}
+            text={text}
+            itemName={(item) => itemText(item, activeLang).name}
+          />
+        )}
         <h2 className="mb-4 text-xl font-bold">{text.menu}</h2>
 
         {loading && <p className="text-center text-neutral-500">Loading menu…</p>}
@@ -299,7 +324,13 @@ const MenuPage = () => {
 
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {visibleItems.map((item) => (
-            <MenuItemCard key={item._id} item={item} lang={activeLang} />
+            <MenuItemCard
+              key={item._id}
+              item={item}
+              lang={activeLang}
+              qty={cart[item._id]}
+              onQtyChange={canOrder ? (n) => setQty(item._id, n) : undefined}
+            />
           ))}
         </div>
       </section>

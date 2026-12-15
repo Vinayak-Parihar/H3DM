@@ -1,6 +1,7 @@
 import { Hotel } from "../models/hotel.model.js";
 import { MenuItem } from "../models/menuItem.model.js";
 import { DailyStat } from "../models/dailyStat.model.js";
+import { Order } from "../models/order.model.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
@@ -8,7 +9,17 @@ import { removePublicFile, toPublicUrl } from "../utils/fileUtils.js";
 
 const toBool = (value) => (value === undefined ? undefined : String(value) === "true"); // multipart sends strings
 
-const pickHotelFields = ({ name, address, contactInfo, description, themeColor, showVegFilter, showNonVegFilter }) => ({
+const pickHotelFields = ({
+  name,
+  address,
+  contactInfo,
+  description,
+  themeColor,
+  showVegFilter,
+  showNonVegFilter,
+  ordersEnabled,
+  tableCount,
+}) => ({
   name,
   address,
   contactInfo,
@@ -16,6 +27,8 @@ const pickHotelFields = ({ name, address, contactInfo, description, themeColor, 
   themeColor: themeColor === undefined ? undefined : themeColor || null, // "" resets to the default
   showVegFilter: toBool(showVegFilter),
   showNonVegFilter: toBool(showNonVegFilter),
+  ordersEnabled: toBool(ordersEnabled),
+  tableCount: tableCount === undefined || tableCount === "" ? undefined : Number(tableCount),
 });
 
 // Remove the just-uploaded logo when the request fails
@@ -52,7 +65,7 @@ export const getMyHotels = asyncHandler(async (req, res) => {
 // GET /api/hotels/:hotelSlug (public: name shown on customer menu)
 export const getHotelPublic = asyncHandler(async (req, res) => {
   const hotel = await Hotel.findOne({ slug: req.params.hotelSlug.toLowerCase() })
-    .select("name slug address contactInfo description categories logo themeColor showVegFilter showNonVegFilter")
+    .select("name slug address contactInfo description categories logo themeColor showVegFilter showNonVegFilter ordersEnabled tableCount")
     .lean();
   if (!hotel) throw new ApiError(404, "Hotel not found");
   return res.status(200).json(new ApiResponse(200, hotel, "Hotel fetched"));
@@ -124,6 +137,7 @@ export const removeHotels = async (filter) => {
   await MenuItem.deleteMany({ hotel: { $in: hotelIds } });
   await Hotel.deleteMany({ _id: { $in: hotelIds } });
   await DailyStat.deleteMany({ hotel: { $in: hotelIds } });
+  await Order.deleteMany({ hotel: { $in: hotelIds } });
   await Promise.all([
     ...items.flatMap((item) => [removePublicFile(item.image), removePublicFile(item.modelFile)]),
     ...hotels.map((h) => removePublicFile(h.logo)),

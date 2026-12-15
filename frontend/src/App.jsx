@@ -11,6 +11,7 @@ import AddUserPage from './pages/admin/AddUserPage';
 import HotelsPage from './pages/owner/HotelsPage';
 import MenuItemsPage from './pages/owner/MenuItemsPage';
 import StatsPage from './pages/owner/StatsPage';
+import OrdersPage from './pages/owner/OrdersPage';
 
 // model-viewer is ~1 MB: load it only on the AR page
 const ARViewPage = lazy(() => import('./pages/ARViewPage'));
@@ -35,6 +36,7 @@ function App() {
             <Route path="/owner/hotels" element={<HotelsPage />} />
             <Route path="/owner/hotels/:hotelSlug/menu" element={<MenuItemsPage />} />
             <Route path="/owner/hotels/:hotelSlug/stats" element={<StatsPage />} />
+            <Route path="/owner/hotels/:hotelSlug/orders" element={<OrdersPage />} />
           </Route>
 
           <Route path="*" element={<NotFoundPage />} />

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { Link, useOutletContext } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { BarChart3, ExternalLink, Pencil, Plus, QrCode, Tags, Trash2, UtensilsCrossed } from 'lucide-react';
+import { BarChart3, ClipboardList, ExternalLink, Pencil, Plus, QrCode, Tags, Trash2, UtensilsCrossed } from 'lucide-react';
 import CategoriesEditor from './CategoriesEditor';
 import MenuQrCode from './MenuQrCode';
 import { getErrorMessage } from '../../utils/api';
@@ -15,6 +15,8 @@ const EMPTY_FORM = {
   themeColor: '',
   showVegFilter: true,
   showNonVegFilter: true,
+  ordersEnabled: false,
+  tableCount: 0,
 };
 const DEFAULT_THEME = '#3b533b'; // --color-brand in index.css
 
@@ -108,6 +110,29 @@ const HotelForm = ({ initial, onSaved, onCancel }) => {
             Show non-veg filter
           </label>
         </div>
+        <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-neutral-100 pt-3 text-sm">
+          <label className="flex items-center gap-2">
+            <input type="checkbox" name="ordersEnabled" checked={formData.ordersEnabled} onChange={handleChange} />
+            Accept orders from table QR codes
+          </label>
+          <label className="flex items-center gap-2">
+            Number of tables
+            <input
+              type="number"
+              name="tableCount"
+              min={0}
+              max={500}
+              step={1}
+              value={formData.tableCount}
+              onChange={handleChange}
+              disabled={!formData.ordersEnabled}
+              className="input w-24 py-1"
+            />
+          </label>
+        </div>
+        {formData.ordersEnabled && (
+          <p className="mt-2 text-xs text-neutral-500">Print one QR per table from the QR code button. Orders show on the Orders page.</p>
+        )}
       </fieldset>
       <div className="flex gap-2 sm:col-span-2">
         <button type="submit" disabled={saving} className="btn-primary">{saving ? 'Saving…' : 'Save'}</button>
@@ -203,6 +228,11 @@ const HotelsPage = () => {
               <a href={`/menu/${hotel.slug}`} target="_blank" rel="noreferrer" className="btn-ghost">
                 <ExternalLink size={16} /> Customer menu
               </a>
+              {hotel.ordersEnabled && (
+                <Link to={`/owner/hotels/${hotel.slug}/orders`} className="btn-ghost">
+                  <ClipboardList size={16} /> Orders
+                </Link>
+              )}
               <Link to={`/owner/hotels/${hotel.slug}/stats`} className="btn-ghost">
                 <BarChart3 size={16} /> Stats
               </Link>

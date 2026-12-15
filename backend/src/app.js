@@ -8,6 +8,7 @@ import userRouter from "./routes/user.routes.js";
 import adminRouter from "./routes/admin.routes.js";
 import hotelRouter from "./routes/hotel.routes.js";
 import menuRouter from "./routes/menu.routes.js";
+import orderRouter from "./routes/order.routes.js";
 
 import { ApiError } from "./utils/ApiError.js";
 import { errorHandler } from "./middlewares/error.middleware.js";
@@ -41,6 +42,7 @@ app.use("/api/users", userRouter);
 app.use("/api/admin", adminRouter);
 app.use("/api/hotels", hotelRouter);
 app.use("/api/menu", menuRouter);
+app.use("/api/orders", orderRouter);
 
 // Serve the built frontend (single-host deploy); non-API GETs fall back to the SPA
 const frontendDist = fileURLToPath(new URL("../../frontend/dist", import.meta.url));

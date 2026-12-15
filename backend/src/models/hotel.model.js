@@ -46,6 +46,10 @@ const hotelSchema = new Schema(
     // Customer menu settings: which food-type filter buttons to show
     showVegFilter: { type: Boolean, default: true },
     showNonVegFilter: { type: Boolean, default: true },
+    // Table ordering: customers scanning /menu/<slug>?table=N can order when enabled
+    ordersEnabled: { type: Boolean, default: false },
+    tableCount: { type: Number, default: 0, min: 0, max: 500, validate: { validator: Number.isInteger, message: "Number of tables must be a whole number" } },
+    orderSeq: { type: Number, default: 0, select: false }, // last order number used
     // Menu categories in display order; menu items must use one of these
     categories: {
       type: [{ type: String, trim: true, maxlength: 50 }],
