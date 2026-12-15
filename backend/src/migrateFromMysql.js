@@ -81,6 +81,12 @@ const main = async () => {
     hotelIdMap.set(h.id, doc._id);
   }
 
+  // Hotel categories = the distinct categories its items use, in first-seen order
+  for (const [oldId, newId] of hotelIdMap) {
+    const categories = [...new Set(items.filter((i) => i.hotel_id === oldId).map((i) => i.category.trim()))];
+    await Hotel.updateOne({ _id: newId }, { categories });
+  }
+
   let itemCount = 0;
   for (const i of items) {
     const hotel = hotelIdMap.get(i.hotel_id);
@@ -94,7 +100,7 @@ const main = async () => {
     await MenuItem.create({
       hotel,
       name: i.item_name,
-      category: i.category,
+      category: i.category.trim(),
       description: i.description || undefined,
       price: Number(i.price),
       image: toPublicUrl(i.image_url, "images"),

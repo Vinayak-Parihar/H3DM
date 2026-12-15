@@ -27,11 +27,11 @@ Uploaded photos and models are stored in `backend/public/images` and `backend/pu
 
 ## Pages
 
-- `/menu/:hotelId`: customer menu
+- `/menu/:hotelSlug`: customer menu (slug is made from the hotel name once, e.g. `/menu/mh28`, and does not change on rename)
 - `/ar/:itemId`: 3D / AR view
 - `/login`: admin and owner login
 - `/admin/owners`, `/admin/users/new`: admin
-- `/owner/hotels`, `/owner/hotels/:hotelId/menu`: owner
+- `/owner/hotels`, `/owner/hotels/:hotelSlug/menu`: owner
 
 ## Creating an admin
 

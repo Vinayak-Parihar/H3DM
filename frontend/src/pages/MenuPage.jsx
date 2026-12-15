@@ -4,10 +4,22 @@ import { Link, useParams } from 'react-router-dom';
 import { Box, ImageOff } from 'lucide-react';
 import { getErrorMessage } from '../utils/api';
 
-const TYPE_STYLES = {
-  veg: 'text-green-700 border-green-700',
-  'non-veg': 'text-red-700 border-red-700',
-  'non-edible': 'text-neutral-500 border-neutral-400',
+// Indian food marks: green square + dot = veg, brown square + dot = non-veg
+const FOOD_MARKS = {
+  veg: { label: 'Vegetarian', color: '#15803d', shape: <circle cx="8" cy="8" r="3.5" /> },
+  'non-veg': { label: 'Non-vegetarian', color: '#9a3412', shape: <circle cx="8" cy="8" r="3.5" /> },
+};
+
+const FoodMark = ({ type }) => {
+  const mark = FOOD_MARKS[type];
+  if (!mark) return null; // non-edible: no mark
+  return (
+    <svg viewBox="0 0 16 16" width="16" height="16" role="img" aria-label={mark.label} className="shrink-0">
+      <title>{mark.label}</title>
+      <rect x="1" y="1" width="14" height="14" rx="1.5" fill="white" stroke={mark.color} strokeWidth="1.5" />
+      <g fill={mark.color}>{mark.shape}</g>
+    </svg>
+  );
 };
 
 const MenuItemCard = ({ item }) => (
@@ -31,13 +43,11 @@ const MenuItemCard = ({ item }) => (
     </div>
 
     <div className="min-w-0 flex-1">
-      <h3 className="text-lg font-bold">{item.name}</h3>
+      <h3 className="flex items-center gap-2 text-lg font-bold">
+        <FoodMark type={item.type} />
+        {item.name}
+      </h3>
       <p className="text-xs text-neutral-500">{item.category}</p>
-      {item.type && (
-        <span className={`mt-1 inline-block rounded border px-1.5 text-[10px] font-semibold uppercase ${TYPE_STYLES[item.type]}`}>
-          {item.type}
-        </span>
-      )}
       {item.description && <p className="mt-1 line-clamp-2 text-xs text-neutral-400">{item.description}</p>}
     </div>
 
@@ -46,7 +56,7 @@ const MenuItemCard = ({ item }) => (
 );
 
 const MenuPage = () => {
-  const { hotelId } = useParams();
+  const { hotelSlug } = useParams();
   const [hotel, setHotel] = useState(null);
   const [items, setItems] = useState([]);
   const [activeCategory, setActiveCategory] = useState('All');
@@ -54,16 +64,20 @@ const MenuPage = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    Promise.all([axios.get(`/api/hotels/${hotelId}`), axios.get(`/api/menu/hotel/${hotelId}`)])
+    Promise.all([axios.get(`/api/hotels/${hotelSlug}`), axios.get(`/api/menu/hotel/${hotelSlug}`)])
       .then(([hotelRes, menuRes]) => {
         setHotel(hotelRes.data.data);
         setItems(menuRes.data.data);
       })
       .catch((err) => setError(getErrorMessage(err, 'Failed to load menu. Please try again later.')))
       .finally(() => setLoading(false));
-  }, [hotelId]);
+  }, [hotelSlug]);
 
-  const categories = useMemo(() => ['All', ...new Set(items.map((item) => item.category))], [items]);
+  const categories = useMemo(() => {
+    const ordered = hotel?.categories || [];
+    const extra = [...new Set(items.map((item) => item.category))].filter((c) => !ordered.includes(c));
+    return ['All', ...ordered, ...extra];
+  }, [hotel, items]);
   const visibleItems = activeCategory === 'All' ? items : items.filter((item) => item.category === activeCategory);
 
   return (

@@ -12,9 +12,16 @@ const pickHotelFields = ({ name, address, contactInfo, description }) => ({
   description,
 });
 
-// Owner's own hotel or 404 (never leak other owners' hotels)
-export const findOwnedHotel = async (hotelId, ownerId) => {
-  const hotel = await Hotel.findOne({ _id: hotelId, owner: ownerId });
+// Hotel by slug or 404
+export const findHotelBySlug = async (slug) => {
+  const hotel = await Hotel.findOne({ slug: String(slug).toLowerCase() });
+  if (!hotel) throw new ApiError(404, "Hotel not found");
+  return hotel;
+};
+
+// Owner's own hotel or 404 (never leak other owners' hotels). filter: { slug } or { _id }
+export const findOwnedHotel = async (filter, ownerId) => {
+  const hotel = await Hotel.findOne({ ...filter, owner: ownerId });
   if (!hotel) throw new ApiError(404, "Hotel not found");
   return hotel;
 };
@@ -25,9 +32,11 @@ export const getMyHotels = asyncHandler(async (req, res) => {
   return res.status(200).json(new ApiResponse(200, hotels, "Hotels fetched"));
 });
 
-// GET /api/hotels/:hotelId (public: name shown on customer menu)
+// GET /api/hotels/:hotelSlug (public: name shown on customer menu)
 export const getHotelPublic = asyncHandler(async (req, res) => {
-  const hotel = await Hotel.findById(req.params.hotelId).select("name address contactInfo description").lean();
+  const hotel = await Hotel.findOne({ slug: req.params.hotelSlug.toLowerCase() })
+    .select("name slug address contactInfo description categories")
+    .lean();
   if (!hotel) throw new ApiError(404, "Hotel not found");
   return res.status(200).json(new ApiResponse(200, hotel, "Hotel fetched"));
 });
@@ -43,22 +52,63 @@ export const createHotel = asyncHandler(async (req, res) => {
   return res.status(201).json(new ApiResponse(201, hotel, "Hotel added successfully"));
 });
 
-// PATCH /api/hotels/:hotelId
+// PATCH /api/hotels/:hotelSlug (slug stays the same on rename)
 export const updateHotel = asyncHandler(async (req, res) => {
-  const hotel = await findOwnedHotel(req.params.hotelId, req.user._id);
+  const hotel = await findOwnedHotel({ slug: req.params.hotelSlug }, req.user._id);
   hotel.set(pickHotelFields(req.body));
   await hotel.save();
   return res.status(200).json(new ApiResponse(200, hotel, "Hotel updated successfully"));
 });
 
-// DELETE /api/hotels/:hotelId (also removes its menu items and their files)
-export const deleteHotel = asyncHandler(async (req, res) => {
-  const hotel = await findOwnedHotel(req.params.hotelId, req.user._id);
-  const items = await MenuItem.find({ hotel: hotel._id }).lean();
+// PUT /api/hotels/:hotelSlug/categories  body: { categories: ["Breakfast", ...] } (full list, in order)
+export const updateHotelCategories = asyncHandler(async (req, res) => {
+  const hotel = await findOwnedHotel({ slug: req.params.hotelSlug }, req.user._id);
 
-  await MenuItem.deleteMany({ hotel: hotel._id });
-  await hotel.deleteOne();
+  if (!Array.isArray(req.body.categories)) throw new ApiError(400, "categories must be a list");
+
+  // trim, drop empties, de-duplicate case-insensitively (first spelling wins)
+  const seen = new Set();
+  const categories = req.body.categories
+    .map((c) => String(c).trim())
+    .filter((c) => c && !seen.has(c.toLowerCase()) && seen.add(c.toLowerCase()));
+
+  if (categories.length > 50) throw new ApiError(400, "At most 50 categories");
+  if (categories.some((c) => c.length > 50)) throw new ApiError(400, "Category names can be at most 50 characters");
+
+  // Don't orphan items: a category still used by items can't be removed
+  const removed = hotel.categories.filter((c) => !categories.includes(c));
+  if (removed.length) {
+    const inUse = await MenuItem.aggregate([
+      { $match: { hotel: hotel._id, category: { $in: removed } } },
+      { $group: { _id: "$category", count: { $sum: 1 } } },
+    ]);
+    if (inUse.length) {
+      const detail = inUse.map((c) => `"${c._id}" (${c.count} item${c.count > 1 ? "s" : ""})`).join(", ");
+      throw new ApiError(400, `Move or delete the items first. Still in use: ${detail}`);
+    }
+  }
+
+  hotel.categories = categories;
+  await hotel.save();
+  return res.status(200).json(new ApiResponse(200, hotel, "Categories saved"));
+});
+
+// Deletes matching hotels with their menu items and uploaded files. Returns number of hotels removed.
+export const removeHotels = async (filter) => {
+  const hotels = await Hotel.find(filter).select("_id").lean();
+  const hotelIds = hotels.map((h) => h._id);
+  const items = await MenuItem.find({ hotel: { $in: hotelIds } }).lean();
+
+  await MenuItem.deleteMany({ hotel: { $in: hotelIds } });
+  await Hotel.deleteMany({ _id: { $in: hotelIds } });
   await Promise.all(items.flatMap((item) => [removePublicFile(item.image), removePublicFile(item.modelFile)]));
 
+  return hotelIds.length;
+};
+
+// DELETE /api/hotels/:hotelSlug (also removes its menu items and their files)
+export const deleteHotel = asyncHandler(async (req, res) => {
+  const hotel = await findOwnedHotel({ slug: req.params.hotelSlug }, req.user._id);
+  await removeHotels({ _id: hotel._id });
   return res.status(200).json(new ApiResponse(200, {}, "Hotel deleted successfully"));
 });

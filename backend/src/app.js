@@ -29,7 +29,9 @@ app.use(express.static("public")); // /images/*, /models/*
 // Request logger middleware
 app.use((req, res, next) => {
   if (process.env.NODE_ENV !== "test") {
-    console.log(`[${new Date().toISOString()}] ${req.method} ${req.originalUrl}`);
+    res.on("finish", () => {
+      console.log(`[${new Date().toISOString()}] ${req.method} ${req.originalUrl} ${res.statusCode}`);
+    });
   }
   next();
 });

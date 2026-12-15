@@ -7,7 +7,7 @@ import { getErrorMessage } from '../../utils/api';
 
 const EMPTY_FORM = { name: '', category: '', description: '', price: '', type: '', isAvailable: true };
 
-const MenuItemForm = ({ hotelId, initial, onSaved, onCancel }) => {
+const MenuItemForm = ({ hotelSlug, categories, initial, onSaved, onCancel }) => {
   const [formData, setFormData] = useState(initial ? { ...EMPTY_FORM, ...initial } : EMPTY_FORM);
   const [files, setFiles] = useState({ image: null, modelFile: null });
   const [saving, setSaving] = useState(false);
@@ -32,7 +32,7 @@ const MenuItemForm = ({ hotelId, initial, onSaved, onCancel }) => {
 
     try {
       if (initial?._id) await axios.patch(`/api/menu/item/${initial._id}`, body);
-      else await axios.post(`/api/menu/owner/${hotelId}`, body);
+      else await axios.post(`/api/menu/owner/${hotelSlug}`, body);
       toast.success(initial?._id ? 'Item updated' : 'Item added');
       onSaved();
     } catch (err) {
@@ -50,7 +50,12 @@ const MenuItemForm = ({ hotelId, initial, onSaved, onCancel }) => {
       </div>
       <div>
         <label htmlFor="category" className="label">Category</label>
-        <input id="category" name="category" list="categories" placeholder="e.g. Breakfast" value={formData.category} onChange={handleChange} required className="input" />
+        <select id="category" name="category" value={formData.category} onChange={handleChange} required className="input">
+          <option value="" disabled>Choose a category</option>
+          {categories.map((category) => (
+            <option key={category} value={category}>{category}</option>
+          ))}
+        </select>
       </div>
       <div>
         <label htmlFor="price" className="label">Price (₹)</label>
@@ -90,7 +95,7 @@ const MenuItemForm = ({ hotelId, initial, onSaved, onCancel }) => {
 };
 
 const MenuItemsPage = () => {
-  const { hotelId } = useParams();
+  const { hotelSlug } = useParams();
   const { user } = useOutletContext();
   const [hotel, setHotel] = useState(null);
   const [items, setItems] = useState([]);
@@ -99,16 +104,16 @@ const MenuItemsPage = () => {
 
   const loadItems = useCallback(() => {
     return axios
-      .get(`/api/menu/owner/${hotelId}`)
+      .get(`/api/menu/owner/${hotelSlug}`)
       .then((res) => setItems(res.data.data))
       .catch((err) => toast.error(getErrorMessage(err, 'Failed to load menu items')))
       .finally(() => setLoading(false));
-  }, [hotelId]);
+  }, [hotelSlug]);
 
   useEffect(() => {
-    axios.get(`/api/hotels/${hotelId}`).then((res) => setHotel(res.data.data)).catch(() => {});
+    axios.get(`/api/hotels/${hotelSlug}`).then((res) => setHotel(res.data.data)).catch(() => {});
     loadItems();
-  }, [hotelId, loadItems]);
+  }, [hotelSlug, loadItems]);
 
   const handleDelete = async (item) => {
     if (!window.confirm(`Delete "${item.name}"? This cannot be undone.`)) return;
@@ -122,7 +127,6 @@ const MenuItemsPage = () => {
   };
 
   const canAdd = items.length < user.maxMenuItemsPerHotel;
-  const categories = [...new Set(items.map((item) => item.category))];
 
   return (
     <div>
@@ -138,27 +142,29 @@ const MenuItemsPage = () => {
           </p>
         </div>
         <div className="flex gap-2">
-          <a href={`/menu/${hotelId}`} target="_blank" rel="noreferrer" className="btn-ghost">
+          <a href={`/menu/${hotelSlug}`} target="_blank" rel="noreferrer" className="btn-ghost">
             <ExternalLink size={16} /> Customer menu
           </a>
           {!editing && (
-            <button onClick={() => setEditing('new')} disabled={!canAdd} className="btn-primary" title={canAdd ? '' : 'Item limit reached'}>
+            <button onClick={() => setEditing('new')} disabled={!canAdd || !hotel?.categories.length} className="btn-primary" title={canAdd ? '' : 'Item limit reached'}>
               <Plus size={16} /> Add Item
             </button>
           )}
         </div>
       </div>
 
-      <datalist id="categories">
-        {categories.map((category) => (
-          <option key={category} value={category} />
-        ))}
-      </datalist>
+      {hotel && hotel.categories.length === 0 && (
+        <div className="mb-6 rounded-xl border border-orange-200 bg-orange-50 p-3 text-sm text-orange-800">
+          This hotel has no categories yet. Add them in{' '}
+          <Link to="/owner/hotels" className="font-semibold underline">My Hotels → Categories</Link> before adding items.
+        </div>
+      )}
 
       {editing && (
         <MenuItemForm
           key={editing === 'new' ? 'new' : editing._id}
-          hotelId={hotelId}
+          hotelSlug={hotelSlug}
+          categories={hotel?.categories || []}
           initial={editing === 'new' ? null : editing}
           onCancel={() => setEditing(null)}
           onSaved={() => {

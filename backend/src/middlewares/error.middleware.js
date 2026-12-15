@@ -33,6 +33,7 @@ const errorHandler = (err, req, res, next) => {
   const error = toApiError(err);
 
   if (error.statusCode >= 500) console.error(err);
+  else if (process.env.NODE_ENV !== "test") console.warn(`  -> ${error.statusCode} ${error.message}`);
 
   return res.status(error.statusCode).json({
     statusCode: error.statusCode,

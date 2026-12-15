@@ -2,7 +2,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { Link, useOutletContext } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { ExternalLink, Pencil, Plus, Trash2, UtensilsCrossed } from 'lucide-react';
+import { ExternalLink, Pencil, Plus, QrCode, Tags, Trash2, UtensilsCrossed } from 'lucide-react';
+import CategoriesEditor from './CategoriesEditor';
+import MenuQrCode from './MenuQrCode';
 import { getErrorMessage } from '../../utils/api';
 
 const EMPTY_FORM = { name: '', address: '', contactInfo: '', description: '' };
@@ -19,7 +21,7 @@ const HotelForm = ({ initial, onSaved, onCancel }) => {
     e.preventDefault();
     setSaving(true);
     try {
-      if (initial?._id) await axios.patch(`/api/hotels/${initial._id}`, formData);
+      if (initial?._id) await axios.patch(`/api/hotels/${initial.slug}`, formData);
       else await axios.post('/api/hotels', formData);
       toast.success(initial?._id ? 'Hotel updated' : 'Hotel added');
       onSaved();
@@ -61,6 +63,8 @@ const HotelsPage = () => {
   const [hotels, setHotels] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(null); // null | 'new' | hotel
+  const [categoriesFor, setCategoriesFor] = useState(null); // hotel _id
+  const [qrFor, setQrFor] = useState(null); // hotel _id
 
   const loadHotels = useCallback(() => {
     return axios
@@ -77,7 +81,7 @@ const HotelsPage = () => {
   const handleDelete = async (hotel) => {
     if (!window.confirm(`Delete "${hotel.name}" and all its menu items? This cannot be undone.`)) return;
     try {
-      await axios.delete(`/api/hotels/${hotel._id}`);
+      await axios.delete(`/api/hotels/${hotel.slug}`);
       toast.success('Hotel deleted');
       loadHotels();
     } catch (err) {
@@ -122,16 +126,26 @@ const HotelsPage = () => {
         {hotels.map((hotel) => (
           <div key={hotel._id} className="card">
             <h2 className="text-lg font-bold">{hotel.name}</h2>
+            <p className="font-mono text-xs text-brand">/menu/{hotel.slug}</p>
             {hotel.address && <p className="text-sm text-neutral-500">{hotel.address}</p>}
             {hotel.contactInfo && <p className="text-sm text-neutral-500">{hotel.contactInfo}</p>}
+            <p className="mt-2 text-xs text-neutral-500">
+              {hotel.categories?.length ? `Categories: ${hotel.categories.join(' · ')}` : 'No categories yet'}
+            </p>
 
             <div className="mt-4 flex flex-wrap gap-2">
-              <Link to={`/owner/hotels/${hotel._id}/menu`} className="btn-primary">
+              <Link to={`/owner/hotels/${hotel.slug}/menu`} className="btn-primary">
                 <UtensilsCrossed size={16} /> Menu items
               </Link>
-              <a href={`/menu/${hotel._id}`} target="_blank" rel="noreferrer" className="btn-ghost">
+              <a href={`/menu/${hotel.slug}`} target="_blank" rel="noreferrer" className="btn-ghost">
                 <ExternalLink size={16} /> Customer menu
               </a>
+              <button onClick={() => setCategoriesFor(hotel._id)} className="btn-ghost">
+                <Tags size={16} /> Categories
+              </button>
+              <button onClick={() => setQrFor(qrFor === hotel._id ? null : hotel._id)} className="btn-ghost">
+                <QrCode size={16} /> QR code
+              </button>
               <button onClick={() => setEditing(hotel)} className="btn-ghost" title="Edit">
                 <Pencil size={16} />
               </button>
@@ -139,6 +153,19 @@ const HotelsPage = () => {
                 <Trash2 size={16} />
               </button>
             </div>
+
+            {qrFor === hotel._id && <MenuQrCode hotel={hotel} onClose={() => setQrFor(null)} />}
+
+            {categoriesFor === hotel._id && (
+              <CategoriesEditor
+                hotel={hotel}
+                onCancel={() => setCategoriesFor(null)}
+                onSaved={(updated) => {
+                  setHotels((prev) => prev.map((h) => (h._id === updated._id ? updated : h)));
+                  setCategoriesFor(null);
+                }}
+              />
+            )}
           </div>
         ))}
       </div>

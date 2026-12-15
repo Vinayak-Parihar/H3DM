@@ -21,7 +21,7 @@ function App() {
       <Suspense fallback={null}>
         <Routes>
           <Route path="/" element={<Navigate to="/login" replace />} />
-          <Route path="/menu/:hotelId" element={<MenuPage />} />
+          <Route path="/menu/:hotelSlug" element={<MenuPage />} />
           <Route path="/ar/:itemId" element={<ARViewPage />} />
           <Route path="/login" element={<LoginPage />} />
 
@@ -32,7 +32,7 @@ function App() {
 
           <Route element={<DashboardLayout role="owner" />}>
             <Route path="/owner/hotels" element={<HotelsPage />} />
-            <Route path="/owner/hotels/:hotelId/menu" element={<MenuItemsPage />} />
+            <Route path="/owner/hotels/:hotelSlug/menu" element={<MenuItemsPage />} />
           </Route>
 
           <Route path="*" element={<NotFoundPage />} />

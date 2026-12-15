@@ -14,7 +14,7 @@ import { menuItemUpload } from "../middlewares/multer.middleware.js";
 const router = Router();
 
 // Public (customer menu + AR view)
-router.route("/hotel/:hotelId").get(getHotelMenu);
+router.route("/hotel/:hotelSlug").get(getHotelMenu);
 
 router
   .route("/item/:itemId")
@@ -24,7 +24,7 @@ router
 
 // Owner
 router
-  .route("/owner/:hotelId")
+  .route("/owner/:hotelSlug")
   .get(verifyJWT, verifyOwner, getOwnerHotelItems)
   .post(verifyJWT, verifyOwner, menuItemUpload, addMenuItem);
 
