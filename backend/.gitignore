@@ -1,0 +1,6 @@
+node_modules
+.env
+public/images/*
+public/models/*
+!public/images/.gitkeep
+!public/models/.gitkeep

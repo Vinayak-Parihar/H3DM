@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+/* Colours carried over from the original H3DM menu */
+@theme {
+  --color-brand: #3b533b;
+  --color-brand-dark: #2a3c2a;
+  --color-sand: #e5d7ba;
+  --color-cream: #f8f7f3;
+  --color-accent: #ff7a00;
+}
+
+@layer base {
+  body {
+    @apply bg-cream text-neutral-800 antialiased;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .input {
+    @apply w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm focus:border-brand focus:outline-none;
+  }
+
+  .label {
+    @apply mb-1 block text-xs font-semibold uppercase tracking-wide text-neutral-500;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-dark disabled:opacity-50;
+  }
+
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold text-neutral-700 transition-colors hover:bg-neutral-100 disabled:opacity-50;
+  }
+
+  .card {
+    @apply rounded-2xl bg-white p-5 shadow-sm;
+  }
+}

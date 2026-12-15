@@ -1,0 +1,11 @@
+# Only the new stack is tracked; old PHP/Vite code in this folder stays local
+/*
+!/.gitignore
+!/README.md
+!/frontend/
+!/backend/
+
+node_modules/
+dist/
+.env
+*.log
